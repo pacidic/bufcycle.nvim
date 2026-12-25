@@ -12,8 +12,11 @@ test_dependencies = {
   'nlua',
 }
 
+-- Not of type 'busted', since its launcher may use a Lua version other than 5.1.
+-- As we already use nlua, --ignore-lua prevents busted from restarting itself with it.
 test = {
-  type = 'busted',
+  type = 'command',
+  command = [[nlua -e "arg = { '--ignore-lua' } require('busted.runner')({ standalone = false })"]],
 }
 
 source = {
