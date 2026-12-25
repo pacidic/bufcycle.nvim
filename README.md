@@ -1,15 +1,28 @@
 # bufcycle.nvim
 
-bufcycle.nvim is a simple plugin that provides `forward` and `backward`
-functions for cycling over the list of open buffers. An optional customisation
-point is provided via the user-defined `skip` callback, which determines if a
-buffer should be opened or not. The plugin aims to provide easier switching
-between buffers when compared to `:bprev`/`:bnext`, or jump list
-navigation via `<C-i>`/`<C-o>`. It is particularly useful in combination with
-file explorer plugins such as
+bufcycle.nvim is a simple plugin for switching between your most recently
+visited files. It provides the following functions:
+
+- `backward` goes to the previously visited file. Call it repeatedly to go
+  further back.
+- `forward` goes the other way, towards the file you started from. From the most
+  recently visited file, it wraps around to the least recently visited one.
+- `return_to_last_bufcycle_start` returns to the file where you last started
+  cycling.
+
+Compared to the alternatives:
+
+- `:bprev`/`:bnext` go through buffers in the order they were created, rather
+  than the order in which you visited them.
+- `<C-o>`/`<C-i>` go through individual cursor positions, so it can take many
+  jumps within one file to reach another.
+
+Only regular files are cycled to. This makes the plugin particularly useful in
+combination with file explorer plugins such as
 [dirvish](https://github.com/justinmk/vim-dirvish) or
 [oil](https://github.com/stevearc/oil.nvim), which create temporary buffers that
-a user would typically need to skip when switching between buffers.
+a user would typically need to skip when switching between buffers. Further
+buffers can be excluded via a user-defined `skip` function.
 
 ## Prerequisites
 
@@ -69,35 +82,100 @@ vim.keymap.set("n", '<C-l>', bufcycle.return_to_last_bufcycle_start)
 
 ## Configuration
 
-### `setup` table options
+### Key bindings
 
-`enable_bounded_buffer_iteration`
+bufcycle.nvim does not provide any default key bindings. Instead, its functions
+should be bound to suitable key combinations by the user, e.g.
 
-If set to true, this enables "bounded" iteration, i.e. iteration through the
-buffer history without cycling back to the initial buffer.
+```lua
+local bufcycle = require("bufcycle")
 
-`skip`
+bufcycle.setup()
 
-A function that is called on every buffer switch when cycling through buffers.
-The function takes the buffer number as an argument. If true is returned, then
-the buffer is skipped by bufcycle.
+vim.keymap.set("n", '<C-n>', bufcycle.forward)
+vim.keymap.set("n", '<C-p>', bufcycle.backward)
+vim.keymap.set("n", '<C-l>', bufcycle.return_to_last_bufcycle_start)
+```
 
-### API functions
+`setup` must be called for the plugin to work, as this is when it starts to
+record visited files.
 
-bufcycle.nvim does not provide any default key bindings. Instead, the following
-functions should be bound to a suitable key mapping by the user.
+### Skipping buffers
 
-`backward`
+An optional `skip` function may be provided via `setup`. It is called with a
+buffer number, and should return `true` if that buffer should not be cycled to:
 
-Starts a bufcycle, moves to previous buffer.
+```lua
+bufcycle.setup({
+  skip = function(bufnr)
+    return vim.bo[bufnr].filetype == 'gitcommit'
+  end,
+})
+```
 
-`forward`
+The function is called for each visited buffer when cycling, so it should be
+fast. Use the `bufnr` argument rather than the current buffer, as they are
+usually not the same.
 
-Moves to next buffer while performing a bufcycle.
+### Bounded iteration
 
-`return_to_last_bufcycle_start`
+By default, cycling wraps around at either end of the history. To stop there
+instead, set `enable_bounded_buffer_iteration`:
 
-Returns to the buffer where the last bufcycle was started.
+```lua
+bufcycle.setup({ enable_bounded_buffer_iteration = true })
+```
+
+## Behaviour
+
+### Order
+
+Files are ordered by when they were last visited, and each file is listed once.
+For example, after opening `a`, `b`, `c` and `d`:
+
+| Action     | Current file |
+| ---------- | ------------ |
+| `backward` | `c`          |
+| `backward` | `b`          |
+| `forward`  | `c`          |
+| `backward` | `b`          |
+| `backward` | `a`          |
+| `backward` | `d`          |
+
+As the last step shows, cycling wraps around at either end, unless
+`enable_bounded_buffer_iteration` is set. Cycling can be started in either
+direction: calling `forward` first goes from `d` to `a`.
+
+The history is shared between all windows, and is not saved when closing Neovim.
+
+### When cycling ends
+
+The order remains fixed while cycling. Cycling ends when another file is entered
+by any means other than `forward` or `backward`, e.g. `:edit`, `<C-o>`,
+`return_to_last_bufcycle_start`, or moving to a window that shows a different
+file. There is no timeout.
+
+Only the file at which cycling ended then counts as visited, not the ones that
+were passed through. In the example above, going back from `d` to `b` and then
+opening `e` means that `backward` goes to `b`, `d`, `c` and `a`, in that order.
+
+### Which buffers are included
+
+A buffer is cycled to if it
+
+- is listed (see `:help 'buflisted'`), which excludes deleted buffers,
+- has an empty `buftype`, which excludes e.g. scratch, quickfix, help and
+  terminal buffers, and
+- is not excluded by the `skip` function.
+
+Visiting any other buffer, such as a file explorer, does not end cycling. When
+calling `backward` or `forward` from there, the first call returns to the file
+you came from, and the next one moves on.
+
+### Unsaved changes
+
+If Neovim refuses to leave the current buffer, e.g. due to unsaved changes when
+`'hidden'` is off, an error is shown and the position in the history is kept.
 
 ## Tests
 
@@ -114,5 +192,5 @@ eval "$(luarocks path)"
 
 Run tests via luarocks:
 ```
-luarocks test --local tests/test_*.lua
+luarocks test --local tests/test_api.lua tests/bufcycle_spec.lua
 ```

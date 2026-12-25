@@ -24,6 +24,8 @@ describe("the api", function()
     end)
 
     before_each(function()
+        -- setup() tracks the current buffer, exclude the empty one we start from
+        vim.bo.buflisted = false
         api.setup()
         global.tmp_buffers = utils.load_buffers(global.tmp_files)
     end)
