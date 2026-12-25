@@ -177,20 +177,14 @@ you came from, and the next one moves on.
 If Neovim refuses to leave the current buffer, e.g. due to unsaved changes when
 `'hidden'` is off, an error is shown and the position in the history is kept.
 
-## Tests
+## Running the tests
 
-Ensure `busted` and `nlua` are installed:
-```
-luarocks --local install nlua
-luarocks --local install busted
-```
+The tests require `nvim` to be on the `PATH`, and [LuaRocks](https://luarocks.org)
+with Lua 5.1 or LuaJIT, including its headers and a C compiler:
 
-Ensure the luarocks paths are set correctly in your shell:
-```
-eval "$(luarocks path)"
+```sh
+make test
 ```
 
-Run tests via luarocks:
-```
-luarocks test --local tests/test_api.lua tests/bufcycle_spec.lua
-```
+The first run installs [busted](https://github.com/lunarmodules/busted) and
+[nlua](https://github.com/mfussenegger/nlua) to `~/.luarocks`.

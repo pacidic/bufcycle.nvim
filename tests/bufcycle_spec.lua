@@ -1,4 +1,4 @@
--- End-to-end tests of forward/backward, see README.md for how to run them.
+-- End-to-end tests, see README.md for how to run them.
 
 local bufcycle = require("bufcycle")
 
@@ -69,8 +69,8 @@ describe("bufcycle", function()
   end)
 
   it("lists a revisited buffer only once", function()
-    edit("a", "b", "c", "a")
-    assert.are.equal("a c b a c", walk(bufcycle.backward, 4))
+    edit("a", "b", "a", "c")
+    assert.are.equal("c a b c", walk(bufcycle.backward, 3))
   end)
 
   it("does not count buffers passed through while cycling as visited", function()
@@ -182,6 +182,37 @@ describe("bufcycle", function()
     vim.cmd.split("c")
     vim.cmd.wincmd("p")
     assert.are.equal("b c a b", walk(bufcycle.backward, 3))
+  end)
+
+  it("stops at either end of the history if bounded iteration is enabled", function()
+    bufcycle.setup({ enable_bounded_buffer_iteration = true })
+    edit("a", "b", "c")
+    assert.are.equal("c c", walk(bufcycle.forward, 1))
+    assert.are.equal("c b a a a", walk(bufcycle.backward, 4))
+    assert.are.equal("a b c c", walk(bufcycle.forward, 3))
+  end)
+
+  it("returns to the file where cycling was last started", function()
+    edit("a", "b", "c", "d")
+    assert.are.equal("d c b", walk(bufcycle.backward, 2))
+    assert.are.equal("b d", walk(bufcycle.return_to_last_bufcycle_start, 1))
+    edit("e")
+    assert.are.equal("e d", walk(bufcycle.return_to_last_bufcycle_start, 1))
+  end)
+
+  it("ends cycling when returning to where it was started", function()
+    edit("a", "b", "c", "d")
+    walk(bufcycle.backward, 2)
+    bufcycle.return_to_last_bufcycle_start()
+    assert.are.equal("d b c a d", walk(bufcycle.backward, 4))
+  end)
+
+  it("does not return to where cycling was started if there is no such file", function()
+    edit("a", "b", "c")
+    assert.are.equal("c c", walk(bufcycle.return_to_last_bufcycle_start, 1))
+    bufcycle.backward()
+    vim.cmd.bdelete("c")
+    assert.are.equal("b b", walk(bufcycle.return_to_last_bufcycle_start, 1))
   end)
 
   describe("when interrupted while cycling", function()

@@ -4,6 +4,8 @@ return {
     coverage = false,
     lpath = "lua/?.lua;lua/?/init.lua",
     lua = "nlua",
+    ROOT = { "tests" },
+    pattern = "_spec",
   },
   default = {
     verbose = true,

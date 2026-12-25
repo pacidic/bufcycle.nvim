@@ -4,8 +4,12 @@ version = 'scm-1'
 
 test_dependencies = {
   'lua >= 5.1',
+  'busted',
   'nlua',
-  'nui.nvim',
+}
+
+test = {
+  type = 'busted',
 }
 
 source = {
